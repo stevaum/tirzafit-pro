@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src https://yktmogpfkewnswbiyqtq.supabase.co; img-src 'self' data:; style-src 'self'; script-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>TirzaFit Pro · painel do profissional</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="faixa-teste" class="faixa" hidden>MODO TESTE · perfis e pacientes fictícios · nada é cobrado</div>
+
+<main id="tela-login" class="login" hidden>
+  <div class="marca">TirzaFit <b>Pro</b></div>
+  <p class="sub">Painel do profissional: agenda, ficha pré-consulta, dados que o paciente autorizou, prontuário e vídeo.</p>
+  <form id="form-login" class="card" autocomplete="on">
+    <label>E-mail<input id="email" type="email" required autocomplete="username" maxlength="120"></label>
+    <label>Senha<input id="senha" type="password" required autocomplete="current-password" maxlength="72"></label>
+    <button type="submit" class="btn">Entrar</button>
+    <p id="erro-login" class="erro" role="alert"></p>
+  </form>
+  <p class="mini">Acesso só para profissionais com registro conferido pela equipe TirzaFit. Tudo o que você abre fica registrado e o paciente vê.</p>
+</main>
+
+<div id="tela-app" hidden>
+  <header class="topo">
+    <div class="marca">TirzaFit <b>Pro</b></div>
+    <div class="quem"><span id="pro-nome"></span><small id="pro-reg"></small></div>
+    <button id="sair" class="btn-linha">Sair</button>
+  </header>
+  <nav class="abas">
+    <button data-aba="agenda" class="on">Agenda</button>
+    <button data-aba="horarios">Meus horários</button>
+    <button data-aba="perfil">Perfil</button>
+  </nav>
+
+  <section id="aba-agenda" class="aba">
+    <div id="lista-agenda"></div>
+  </section>
+
+  <section id="aba-paciente" class="aba" hidden>
+    <button id="voltar" class="btn-linha">← Agenda</button>
+    <div id="paciente"></div>
+  </section>
+
+  <section id="aba-horarios" class="aba" hidden>
+    <form id="form-horario" class="card linha">
+      <label>Dia<input id="h-dia" type="date" required></label>
+      <label>Início<input id="h-ini" type="time" required step="300"></label>
+      <button class="btn" type="submit">Abrir horário</button>
+    </form>
+    <p class="mini">A duração segue o seu perfil. Horário reservado por paciente não pode ser apagado (cancele a consulta na Agenda).</p>
+    <div id="lista-horarios"></div>
+  </section>
+
+  <section id="aba-perfil" class="aba" hidden>
+    <form id="form-perfil" class="card">
+      <label>Especialidade<input id="p-esp" maxlength="120"></label>
+      <label>Sobre você (aparece no app)<textarea id="p-bio" rows="5" maxlength="1200"></textarea></label>
+      <div class="linha">
+        <label>Preço (R$)<input id="p-preco" type="number" min="0" max="5000" step="1"></label>
+        <label>Duração (min)<input id="p-dur" type="number" min="10" max="180" step="5"></label>
+      </div>
+      <button class="btn" type="submit">Salvar</button>
+      <p id="perfil-ok" class="ok"></p>
+    </form>
+    <p class="mini">Registro, conselho e status de verificação só a equipe TirzaFit altera, depois de conferir no conselho.</p>
+  </section>
+</div>
+<script src="app.js"></script>
+</body>
+</html>
