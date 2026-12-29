@@ -14,7 +14,7 @@
 
 <main id="tela-login" class="login" hidden>
   <div class="marca">TirzaFit <b>Pro</b></div>
-  <p class="sub">Painel do profissional: agenda, ficha pré-consulta, dados que o paciente autorizou, prontuário e vídeo.</p>
+  <p class="sub">Painel do profissional: agenda, pacientes em acompanhamento contínuo, evolução autorizada, alertas, planos, prontuário e vídeo.</p>
   <form id="form-login" class="card" autocomplete="on">
     <label>E-mail<input id="email" type="email" required autocomplete="username" maxlength="120"></label>
     <label>Senha<input id="senha" type="password" required autocomplete="current-password" maxlength="72"></label>
@@ -32,6 +32,7 @@
   </header>
   <nav class="abas">
     <button data-aba="agenda" class="on">Agenda</button>
+    <button data-aba="acomp">Acompanhamento</button>
     <button data-aba="horarios">Meus horários</button>
     <button data-aba="perfil">Perfil</button>
   </nav>
@@ -43,6 +44,19 @@
   <section id="aba-paciente" class="aba" hidden>
     <button id="voltar" class="btn-linha">← Agenda</button>
     <div id="paciente"></div>
+  </section>
+
+  <section id="aba-acomp" class="aba" hidden>
+    <p class="mini nao-imprime">Pacientes que autorizaram acompanhamento contínuo (não só uma consulta). Cada um escolheu o que você vê e pode revogar a qualquer hora: revogou, some daqui.</p>
+    <div id="lista-acomp"></div>
+  </section>
+
+  <section id="aba-acompanhado" class="aba" hidden>
+    <div class="nao-imprime linha">
+      <button id="voltar-acomp" class="btn-linha">← Pacientes</button>
+      <button id="imprimir" class="btn-linha">Relatório (imprimir ou salvar em PDF)</button>
+    </div>
+    <div id="acompanhado"></div>
   </section>
 
   <section id="aba-horarios" class="aba" hidden>
@@ -69,6 +83,7 @@
     <p class="mini">Registro, conselho e status de verificação só a equipe TirzaFit altera, depois de conferir no conselho.</p>
   </section>
 </div>
+<script src="planos.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

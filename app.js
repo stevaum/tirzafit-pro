@@ -1,6 +1,7 @@
 // TirzaFit Pro: painel web do profissional (base). Sem build e sem biblioteca: fala direto com o Supabase.
 // A chave abaixo é a "anon" (PÚBLICA por desenho). Quem protege os dados é a RLS do banco:
-// o profissional só vê paciente com consulta confirmada E só o que o paciente autorizou. Tudo que ele abre vai para o log.
+// o profissional só vê paciente com consulta confirmada (ou acompanhamento contínuo autorizado, v1.9) E só o que o paciente
+// autorizou. Tudo que ele abre vai para o log.
 // Todo texto vindo do banco entra por textContent (nunca innerHTML).
 'use strict';
 const SUPA = 'https://yktmogpfkewnswbiyqtq.supabase.co';
@@ -117,8 +118,11 @@ document.querySelectorAll('.abas button').forEach((b) => b.addEventListener('cli
 $('voltar').addEventListener('click', () => aba('agenda'));
 function aba(nome) {
   document.querySelectorAll('.abas button').forEach((b) => b.classList.toggle('on', b.dataset.aba === nome));
-  ['agenda', 'paciente', 'horarios', 'perfil'].forEach((a) => ($('aba-' + a).hidden = a !== nome));
+  const pai = nome === 'acompanhado' ? 'acomp' : nome === 'paciente' ? 'agenda' : nome;
+  document.querySelectorAll('.abas button').forEach((b) => b.classList.toggle('on', b.dataset.aba === pai));
+  ['agenda', 'paciente', 'acomp', 'acompanhado', 'horarios', 'perfil'].forEach((a) => ($('aba-' + a).hidden = a !== nome));
   if (nome === 'agenda') carregarAgenda();
+  if (nome === 'acomp') carregarAcomp();
   if (nome === 'horarios') carregarHorarios();
   if (nome === 'perfil') carregarPerfil();
 }
@@ -266,6 +270,218 @@ async function cancelar(c) {
   if (!r.ok) return alert(msgErro(r));
   aba('agenda');
 }
+
+// ------------------------------------------------------------------ acompanhamento contínuo (v1.9)
+// Só aparece quem autorizou. Revogou = sai da lista e a função do banco recusa abrir. Abrir registra no log (o paciente vê).
+// Alertas vêm do celular do paciente (perda > ~1%/semana, Escudo baixo, sintomas fortes repetidos): só sinais para olhar.
+// O histórico de aplicações é como o paciente registrou: o TirzaFit não sugere nem calcula dose.
+const ESC_AC = {peso: 'Peso', escudo: 'Escudo do Músculo', proteina: 'Proteína e água', treinos: 'Treinos', sintomas: 'Sintomas', avaliacao: 'Avaliação física', doses: 'Aplicações'};
+const STATUS_PLANO = {enviado: 'Aguardando o paciente aceitar', aceito: 'Aceito pelo paciente', recusado: 'Recusado', substituido: 'Substituído', cancelado: 'Cancelado (acompanhamento revogado)'};
+const dataCurta = (k) => (k ? String(k).slice(0, 10).split('-').reverse().slice(0, 2).join('/') : '-');
+const num1 = (n) => (n == null ? '-' : String(Math.round(n * 10) / 10).replace('.', ','));
+let acompAtual = null;
+
+async function carregarAcomp() {
+  const box = $('lista-acomp');
+  encher(box, el('p', {class: 'sub'}, 'Carregando...'));
+  const r = await rpc('pro_acompanhados');
+  if (!r.ok) { encher(box, el('p', {class: 'erro'}, msgErro(r))); return; }
+  const lista = (r.json || []).slice().sort((a, b) => (b.alertas || []).length - (a.alertas || []).length || a.nome.localeCompare(b.nome));
+  const comAlerta = lista.filter((x) => (x.alertas || []).length).length;
+  encher(box,
+    el('h3', {}, `${lista.length} ${lista.length === 1 ? 'paciente' : 'pacientes'} em acompanhamento${comAlerta ? ` · ${comAlerta} com alerta` : ''}`),
+    lista.length ? lista.map(cardAcomp) : el('p', {class: 'sub'}, 'Nenhum paciente autorizou acompanhamento contínuo ainda. O paciente autoriza pelo app, em Perfil > Meu profissional.'),
+  );
+}
+function cardAcomp(a) {
+  const al = a.alertas || [];
+  return el('div', {class: 'card cons' + (al.length ? ' temalerta' : ''), 'data-acomp': a.acomp_id},
+    el('div', {class: 'q'}, el('b', {}, a.nome),
+      el('span', {class: 'mini'}, `desde ${dataHora(a.desde).slice(0, 10)} · ${a.ultimo_envio ? 'dados de ' + dataHora(a.ultimo_envio) : 'ainda sem dados enviados'}`),
+      el('div', {}, (a.escopos || []).map((e) => el('span', {class: 'tag'}, ESC_AC[e] || e))),
+      al.length ? el('div', {}, al.map((x) => el('span', {class: 'alerta'}, '⚠ ' + x.texto))) : null),
+    a.planos_pendentes ? el('span', {class: 'pill'}, `${a.planos_pendentes} plano aguardando`) : null,
+    el('button', {class: 'btn', onclick: () => abrirAcomp(a.acomp_id)}, 'Abrir evolução'));
+}
+
+async function abrirAcomp(id) {
+  aba('acompanhado');
+  const box = $('acompanhado');
+  encher(box, el('p', {class: 'sub'}, 'Carregando...'));
+  const r = await rpc('pro_ver_acompanhado', {p_acomp: id});
+  if (!r.ok) { acompAtual = null; encher(box, el('p', {class: 'erro'}, 'Sem acesso: o paciente revogou o acompanhamento ou ele não existe mais.')); return; }
+  const d = r.json;
+  acompAtual = d;
+  const D = d.dados || {};
+  const tem = (e) => (d.escopos || []).includes(e);
+  const nao = (o) => el('p', {class: 'bloq'}, `O paciente não autorizou ${o}.`);
+  const semDado = () => el('p', {class: 'sub'}, 'Autorizado, mas o app ainda não mandou dados.');
+  const bloco = (e, titulo, fn) => el('div', {class: 'card'}, el('h3', {}, titulo), !tem(e) ? nao(titulo.toLowerCase()) : D[e] ? [fn(D[e].conteudo), el('p', {class: 'mini'}, `Enviado pelo app em ${dataHora(D[e].em)} · registrado pelo paciente`)] : semDado());
+  const alertas = Object.values(D).flatMap((x) => (x.conteudo && x.conteudo.alertas) || []);
+  encher(box,
+    el('div', {class: 'so-imprime'}, el('div', {class: 'marca'}, 'TirzaFit ', el('b', {}, 'Pro')), el('p', {class: 'mini'}, `Relatório de acompanhamento · ${pro.nome} (${pro.conselho} ${pro.registro}/${pro.uf}) · gerado em ${dataHora(new Date().toISOString())}`)),
+    el('div', {class: 'card cons'},
+      el('div', {class: 'q'}, el('h2', {}, d.nome), el('span', {class: 'mini'}, `Acompanhamento contínuo desde ${dataHora(d.desde).slice(0, 10)}`),
+        el('div', {}, 'Autorizou: ', (d.escopos || []).map((e) => el('span', {class: 'tag'}, ESC_AC[e] || e))))),
+    alertas.length ? el('div', {class: 'card temalerta'}, el('h3', {}, 'Alertas'), alertas.map((x) => el('div', {class: 'alerta'}, '⚠ ' + x.texto)),
+      el('p', {class: 'mini'}, 'Sinais calculados com o que o paciente registrou. Não é diagnóstico.')) : null,
+    el('div', {class: 'grid2'}, bloco('peso', 'Peso', vPeso), bloco('escudo', 'Escudo do Músculo', vEscudo)),
+    el('div', {class: 'grid2'}, bloco('proteina', 'Proteína e água', vProteina), bloco('treinos', 'Treinos', vTreinos)),
+    bloco('sintomas', 'Sintomas', vSintomas),
+    el('div', {class: 'grid2'}, bloco('avaliacao', 'Avaliação física', vAvaliacao), bloco('doses', 'Histórico de aplicações', vDoses)),
+    blocoPlanos(d),
+    el('p', {class: 'mini so-imprime'}, 'Dados registrados pelo paciente no app TirzaFit e compartilhados com autorização (LGPD). O TirzaFit não sugere remédio nem dose.'),
+  );
+}
+
+function grafLinha(pts) { // pts = [{x: rótulo, y: número}]
+  const NS = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(NS, 'svg');
+  svg.setAttribute('class', 'graf'); svg.setAttribute('viewBox', '0 0 300 130'); svg.setAttribute('preserveAspectRatio', 'none');
+  if (pts.length < 2) return el('p', {class: 'sub'}, 'Poucos pontos para o gráfico.');
+  const ys = pts.map((p) => p.y);
+  const min = Math.min(...ys) - 0.5;
+  const max = Math.max(...ys) + 0.5;
+  const xy = pts.map((p, i) => [10 + (i * 280) / (pts.length - 1), 120 - ((p.y - min) / (max - min)) * 110]);
+  const pl = document.createElementNS(NS, 'polyline');
+  pl.setAttribute('points', xy.map((c) => c.join(',')).join(' ')); pl.setAttribute('fill', 'none'); pl.setAttribute('stroke', '#C6F432'); pl.setAttribute('stroke-width', '2.5');
+  svg.append(pl);
+  xy.forEach((c) => { const ci = document.createElementNS(NS, 'circle'); ci.setAttribute('cx', c[0]); ci.setAttribute('cy', c[1]); ci.setAttribute('r', '3'); ci.setAttribute('fill', '#C6F432'); svg.append(ci); });
+  return svg;
+}
+function barras(vals, rotulos, baixo) {
+  const max = Math.max(1, ...vals.filter((v) => v != null));
+  const b = el('div', {class: 'barras'});
+  vals.forEach((v) => { const d = el('div', {class: v == null ? 'vazio' : baixo && baixo(v) ? 'baixo' : ''}); d.style.height = `${v == null ? 4 : Math.max(4, (v / max) * 100)}%`; d.title = v == null ? 'sem dado' : String(v); b.append(d); });
+  return [b, el('div', {class: 'rotulos'}, rotulos.map((t) => el('span', {}, t)))];
+}
+function vPeso(c) {
+  const s = c.serie || [];
+  const ult = s[s.length - 1];
+  return el('div', {},
+    el('div', {class: 'big'}, ult ? num1(ult.kg) : '-', el('small', {}, 'kg')),
+    el('p', {class: 'mini'}, c.ritmo ? `Ritmo: ${c.ritmo.pctSemana >= 0 ? 'perdendo' : 'ganhando'} ${num1(Math.abs(c.ritmo.kgSemana))} kg/semana (${num1(Math.abs(c.ritmo.pctSemana))}% do peso)` : 'Ritmo: pesagens insuficientes (precisa de 2+ em 3 semanas).'),
+    grafLinha(s.slice(-20).map((p) => ({x: p.d, y: p.kg}))),
+    tabela(['Data', 'Peso'], s.slice(-8).reverse().map((p) => [dataCurta(p.d), num1(p.kg) + ' kg'])),
+    c.metaKg ? el('p', {class: 'mini'}, `Meta do paciente: ${num1(c.metaKg)} kg`) : null);
+}
+function vEscudo(c) {
+  const sem = c.semanas || [];
+  return el('div', {},
+    el('div', {class: 'big'}, c.nota == null ? '–' : c.nota, el('small', {}, `de 100 · ${c.faixa || ''}${c.parcial ? ' (parcial)' : ''}`)),
+    barras(sem.map((x) => x.nota), sem.map((x) => dataCurta(x.ate)), (v) => v < 60),
+    tabela(['Parte', 'Pontos', 'Resumo'], (c.partes || []).map((p) => [p.nome, p.pontos == null ? 'sem dado' : `${p.pontos}/${p.max}`, p.resumo])));
+}
+function vProteina(c) {
+  const dias = c.dias || [];
+  return el('div', {},
+    el('div', {class: 'big'}, c.mediaSemanaG == null ? '-' : c.mediaSemanaG, el('small', {}, `g/dia na semana · meta ${c.metaG || '-'} g`)),
+    barras(dias.slice(-14).map((x) => x.g || null), dias.slice(-14).map((x) => dataCurta(x.d)), (v) => c.metaG && v < c.metaG * 0.7),
+    tabela(['Data', 'Proteína', 'Água', 'Refeições'], dias.slice(-7).reverse().map((x) => [dataCurta(x.d), x.g + ' g', x.aguaMl ? (x.aguaMl / 1000).toFixed(1).replace('.', ',') + ' L' : '-', x.refeicoes])));
+}
+function vTreinos(c) {
+  const sem = c.semanas || [];
+  const cg = c.carga || {};
+  return el('div', {},
+    el('div', {class: 'big'}, sem.length ? sem[sem.length - 1].treinos : '-', el('small', {}, 'treinos nos últimos 7 dias')),
+    barras(sem.map((x) => x.treinos), sem.map((x) => dataCurta(x.ate)), (v) => v < 2),
+    el('p', {class: 'mini'}, cg.n ? `Carga: ${cg.subiu} subiram · ${cg.manteve} mantiveram · ${cg.caiu} caíram (${cg.n} exercícios comparados)` : 'Carga: sem exercícios para comparar ainda.'),
+    tabela(['Data', 'Treino', 'Min'], (c.ultimos || []).slice(0, 8).map((x) => [dataCurta(x.d), x.nome + (x.leve ? ' (leve)' : ''), x.minutos || '-'])));
+}
+function vSintomas(c) {
+  return el('div', {},
+    (c.maisComuns || []).length ? el('p', {class: 'mini'}, 'Mais comuns: ' + c.maisComuns.map((x) => `${x.nome} (${x.dias} dias)`).join(', ')) : null,
+    tabela(['Data', 'Nota do dia (0-10)', 'Sintomas', 'Intestino', 'Obs.'], (c.dias || []).slice(-14).reverse().map((x) => [dataCurta(x.d) + (x.forte ? ' ⚠' : ''), x.nota, (x.sint || []).join(', ') || 'nenhum', x.evacuou == null ? '-' : x.evacuou ? 'evacuou' : 'não evacuou', x.obs || ''])));
+}
+function vAvaliacao(c) {
+  return el('div', {}, tabela(['Data', 'Peso', 'Gordura (faixa)', 'Massa magra', 'Cintura', 'Método'], (c.lista || []).map((a) => [dataCurta(a.d), a.pesoKg ? num1(a.pesoKg) + ' kg' : '-', a.gordura, a.magra || '-', a.cinturaCm ? num1(a.cinturaCm) + ' cm' : '-', a.metodo])),
+    el('p', {class: 'mini'}, 'Estimativas; fotos não são compartilhadas.'));
+}
+function vDoses(c) {
+  return el('div', {},
+    el('p', {class: 'mini'}, c.aviso || 'Aplicações como o paciente registrou. O TirzaFit não sugere dose.'),
+    c.receita ? el('p', {class: 'mini'}, `Receita cadastrada pelo paciente: ${num1(c.receita.doseMg)} mg · ${c.receita.aparelho}${c.receita.medico ? ' · ' + c.receita.medico : ''}`) : null,
+    tabela(['Data', 'mg', 'Local'], (c.aplicacoes || []).slice(-12).reverse().map((x) => [dataCurta(x.d), num1(x.mg), x.local || '-'])));
+}
+
+// planos (nutricionista = dieta, personal = treino). O paciente aceita antes de entrar no app.
+function blocoPlanos(d) {
+  const lista = d.planos || [];
+  const hist = el('div', {}, lista.length ? tabela(['Enviado', 'Tipo', 'Título', 'Situação'], lista.map((p) => [dataHora(p.criado_em), p.tipo === 'dieta' ? 'Dieta' : 'Treino', p.titulo, STATUS_PLANO[p.status] || p.status])) : el('p', {class: 'sub'}, 'Nenhum plano enviado ainda.'));
+  const podeDieta = pro.tipo === 'nutricionista';
+  const podeTreino = pro.tipo === 'personal';
+  return el('div', {class: 'card'}, el('h3', {}, 'Plano do profissional'), hist,
+    podeDieta ? formDieta(d) : podeTreino ? formTreino(d) : el('p', {class: 'mini nao-imprime'}, 'Dieta é enviada pelo nutricionista e treino pelo personal. Receita de remédio é pela Memed (o TirzaFit não sugere remédio nem dose).'));
+}
+function formDieta(d) {
+  const box = el('div', {class: 'nao-imprime mt14'});
+  const titulo = el('input', {maxlength: 60, placeholder: 'ex.: Plano alimentar semana 1', id: 'plano-titulo'});
+  const obs = el('textarea', {rows: 2, maxlength: 1500, placeholder: 'Observações para o paciente (opcional)', id: 'plano-obs'});
+  const refs = el('div', {id: 'plano-refeicoes'});
+  const novaRef = (nome, hora, alim) => {
+    const n = el('input', {maxlength: 30, value: nome || '', placeholder: 'Café da manhã', class: 'ref-nome'});
+    const h = el('input', {type: 'time', value: hora || '12:00', class: 'ref-hora'});
+    const a = el('textarea', {rows: 3, maxlength: 1200, class: 'ref-alim', placeholder: 'Um alimento por linha, ex.:\n2 un ovo mexido\n100 g cuscuz\n1 fatia queijo coalho'});
+    a.value = alim || '';
+    const card = el('div', {class: 'ref'}, el('div', {class: 'linha'}, el('label', {}, 'Refeição', n), el('label', {}, 'Horário', h),
+      el('button', {class: 'btn-linha btn-perigo', type: 'button', onclick: () => card.remove()}, 'Tirar')), el('label', {}, 'Alimentos', a));
+    refs.append(card);
+  };
+  novaRef('Café da manhã', '07:00', '');
+  novaRef('Almoço', '12:00', '');
+  const msg = el('p', {class: 'erro'});
+  const enviar = el('button', {class: 'btn', id: 'plano-enviar', onclick: async () => {
+    msg.className = 'erro'; msg.textContent = '';
+    const lido = TzPlanos.montarDieta([...refs.querySelectorAll('.ref')].map((c) => ({nome: c.querySelector('.ref-nome').value, hora: c.querySelector('.ref-hora').value, alimentos: c.querySelector('.ref-alim').value})));
+    if (lido.erro) { msg.textContent = lido.erro; return; }
+    if (titulo.value.trim().length < 3) { msg.textContent = 'Dê um título ao plano.'; return; }
+    if (!confirm(`Enviar a dieta (${lido.refeicoes.length} refeições) para ${d.nome}? Ela só entra no app se o paciente aceitar.`)) return;
+    enviar.disabled = true;
+    const r = await rpc('pro_enviar_plano', {p_acomp: d.acomp_id, p_tipo: 'dieta', p_titulo: titulo.value.trim(), p_conteudo: lido, p_obs: obs.value.trim()});
+    enviar.disabled = false;
+    if (!r.ok) { msg.textContent = msgErro(r); return; }
+    abrirAcomp(d.acomp_id);
+  }}, 'Enviar dieta para o paciente');
+  encher(box, el('h3', {}, 'Enviar dieta'), el('label', {}, 'Título', titulo), refs,
+    el('button', {class: 'btn-linha', type: 'button', onclick: () => novaRef('', '15:00', '')}, '+ Refeição'),
+    el('label', {class: 'mt14'}, 'Observações', obs), enviar, msg,
+    el('p', {class: 'mini'}, 'Aparece no "Minha dieta" do paciente com o selo "do seu nutricionista", depois que ele aceitar. Um novo envio substitui o pendente.'));
+  return box;
+}
+function formTreino(d) {
+  const box = el('div', {class: 'nao-imprime mt14'});
+  const titulo = el('input', {maxlength: 40, placeholder: 'ex.: Força 3x por semana', id: 'plano-titulo'});
+  const obs = el('textarea', {rows: 2, maxlength: 1500, placeholder: 'Observações para o paciente (opcional)', id: 'plano-obs'});
+  const ts = el('div', {id: 'plano-treinos'});
+  const novoT = (nome, ex) => {
+    const n = el('input', {maxlength: 30, value: nome || '', class: 't-nome'});
+    const a = el('textarea', {rows: 5, maxlength: 2000, class: 't-ex', placeholder: 'Um exercício por linha: nome, séries x repetições, descanso, carga. Ex.:\nAgachamento livre 3x10 90s 20kg\nRemada com elástico 3x12 60s\nPrancha 3x30s 45s'});
+    a.value = ex || '';
+    const card = el('div', {class: 'ref'}, el('div', {class: 'linha'}, el('label', {}, 'Treino', n), el('button', {class: 'btn-linha btn-perigo', type: 'button', onclick: () => card.remove()}, 'Tirar')), el('label', {}, 'Exercícios', a));
+    ts.append(card);
+  };
+  novoT('Treino A', '');
+  const msg = el('p', {class: 'erro'});
+  const enviar = el('button', {class: 'btn', id: 'plano-enviar', onclick: async () => {
+    msg.className = 'erro'; msg.textContent = '';
+    const lido = TzPlanos.montarTreino(titulo.value, [...ts.querySelectorAll('.ref')].map((c) => ({nome: c.querySelector('.t-nome').value, exercicios: c.querySelector('.t-ex').value})));
+    if (lido.erro) { msg.textContent = lido.erro; return; }
+    if (titulo.value.trim().length < 3) { msg.textContent = 'Dê um título ao plano.'; return; }
+    if (!confirm(`Enviar o treino (${lido.treinos.length} treino(s)) para ${d.nome}? Ele só entra no app se o paciente aceitar.`)) return;
+    enviar.disabled = true;
+    const r = await rpc('pro_enviar_plano', {p_acomp: d.acomp_id, p_tipo: 'treino', p_titulo: titulo.value.trim(), p_conteudo: lido, p_obs: obs.value.trim()});
+    enviar.disabled = false;
+    if (!r.ok) { msg.textContent = msgErro(r); return; }
+    abrirAcomp(d.acomp_id);
+  }}, 'Enviar treino para o paciente');
+  encher(box, el('h3', {}, 'Enviar treino'), el('label', {}, 'Título', titulo), ts,
+    el('button', {class: 'btn-linha', type: 'button', onclick: () => novoT('Treino ' + String.fromCharCode(65 + ts.children.length), '')}, '+ Treino'),
+    el('label', {class: 'mt14'}, 'Observações', obs), enviar, msg,
+    el('p', {class: 'mini'}, 'Aparece em "Meus programas" do paciente com o selo "do seu treinador", depois que ele aceitar.'));
+  return box;
+}
+$('voltar-acomp').addEventListener('click', () => aba('acomp'));
+$('imprimir').addEventListener('click', () => { if (acompAtual) window.print(); });
 
 // ------------------------------------------------------------------ horários
 async function carregarHorarios() {
