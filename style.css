@@ -3,7 +3,7 @@
 body{margin:0;background:var(--bg);color:var(--t);font:15px/1.45 Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
 [hidden]{display:none!important}
 .faixa{background:var(--warn);color:#1A1200;font-weight:800;text-align:center;padding:6px 10px;font-size:13px;letter-spacing:.4px}
-.marca{font-weight:900;font-style:italic;font-size:22px;letter-spacing:-.5px}.marca b{color:var(--acc)}
+.marca{font-weight:900;font-style:italic;font-size:22px;letter-spacing:-.5px}.marca b{color:var(--acc)}.marca img{height:1em;vertical-align:-.12em}
 .login{max-width:420px;margin:8vh auto;padding:0 18px}.login .marca{font-size:34px}
 .sub{color:var(--sub)}.mini{color:var(--sub);font-size:12px}
 .card{background:var(--s1);border:1px solid var(--b);border-radius:18px;padding:16px;margin:12px 0}
