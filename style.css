@@ -62,3 +62,6 @@ select{display:block;width:100%;margin-top:6px;background:rgba(0,0,0,.35);border
 }
 .mt10{margin-top:10px}.mt14{margin-top:14px}.mt18{margin-top:18px}.mt24{margin-top:24px}.m4{margin:4px}
 a.btn{display:inline-block;text-decoration:none}
+
+/* v2.0: verificador de robô */
+.captcha { min-height: 68px; margin: 6px 0 10px; }

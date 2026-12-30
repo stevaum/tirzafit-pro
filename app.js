@@ -83,12 +83,30 @@ function mexeu() {
 }
 ['click', 'keydown', 'scroll'].forEach((ev) => document.addEventListener(ev, mexeu, {passive: true}));
 
+// v2.0: verificador de robô no login (Cloudflare Turnstile; o Supabase confere o token com a chave secreta).
+const TURNSTILE_SITE_KEY = '0x4AAAAAAHIiQT_yFiy54wjc';
+let captchaToken = null;
+let captchaId = null;
+function montarCaptcha() {
+  if (captchaId !== null || !window.turnstile || !$('captcha')) return;
+  captchaId = window.turnstile.render('#captcha', {sitekey: TURNSTILE_SITE_KEY, language: 'pt-br', theme: 'light',
+    callback: (t) => { captchaToken = t; }, 'expired-callback': () => { captchaToken = null; }, 'error-callback': () => { captchaToken = null; }});
+}
+function novoCaptcha() { captchaToken = null; if (captchaId !== null && window.turnstile) window.turnstile.reset(captchaId); }
+const esperaCaptcha = setInterval(() => { if (window.turnstile) { clearInterval(esperaCaptcha); montarCaptcha(); } }, 300);
+
 $('form-login').addEventListener('submit', async (e) => {
   e.preventDefault();
   $('erro-login').textContent = '';
+  if (!captchaToken) { $('erro-login').textContent = 'Confirme que você não é um robô (caixa acima do botão).'; return; }
   const r = await fetch(SUPA + '/auth/v1/token?grant_type=password', {method: 'POST', headers: {apikey: ANON, 'Content-Type': 'application/json'},
-    body: JSON.stringify({email: $('email').value.trim().toLowerCase(), password: $('senha').value})});
-  if (!r.ok) { $('erro-login').textContent = r.status === 400 ? 'E-mail ou senha não conferem.' : 'Não deu certo. Tente de novo.'; return; }
+    body: JSON.stringify({email: $('email').value.trim().toLowerCase(), password: $('senha').value, gotrue_meta_security: {captcha_token: captchaToken}})});
+  novoCaptcha(); // o token vale 1 vez
+  if (!r.ok) {
+    const j = await r.json().catch(() => ({}));
+    $('erro-login').textContent = /captcha/i.test(JSON.stringify(j)) ? 'Verificação de robô falhou. Faça de novo.' : r.status === 400 ? 'E-mail ou senha não conferem.' : 'Não deu certo. Tente de novo.';
+    return;
+  }
   guardar(await r.json());
   $('senha').value = '';
   iniciar();
