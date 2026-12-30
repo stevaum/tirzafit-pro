@@ -168,7 +168,10 @@ function cardConsulta(c) {
     el('div', {class: 'q'}, el('b', {}, c.paciente_nome), quando(c.inicio),
       el('div', {}, (c.autorizacoes || []).length ? c.autorizacoes.map((a) => el('span', {class: 'tag'}, ESC[a] || a)) : el('span', {class: 'tag nao'}, 'nada autorizado'))),
     el('span', {class: 'pill ' + c.status}, STATUS[c.status] || c.status),
-    el('button', {class: 'btn-linha', onclick: () => abrirPaciente(c)}, 'Abrir paciente'),
+    // v2.0: consulta cancelada/expirada não dá acesso à ficha (o servidor recusa): sem botão, com o motivo
+    c.status === 'confirmada' || c.status === 'concluida'
+      ? el('button', {class: 'btn-linha', onclick: () => abrirPaciente(c)}, 'Abrir paciente')
+      : el('p', {class: 'mini'}, c.status === 'cancelada' ? 'Consulta cancelada: a ficha do paciente fica fechada.' : 'Sem acesso à ficha nesta situação.'),
     ativa ? el('button', {class: 'btn', onclick: () => entrarVideo(c.consulta_id)}, 'Entrar no vídeo') : null,
   );
 }
