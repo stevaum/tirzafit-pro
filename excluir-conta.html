@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TirzaFit · Excluir conta e dados</title>
+<meta name="description" content="Como excluir sua conta do TirzaFit e todos os seus dados, pelo app ou por este formulário sem login.">
+<link rel="icon" href="favicon.svg">
+<style>
+:root{--bg:#0A0B0D;--s1:#131518;--b:rgba(255,255,255,.10);--t:#fff;--sub:#A9B0BA;--acc:#C6F432;--accT:#0F1204;--danger:#FF6B6F}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--t);font:16px/1.55 Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+main{max-width:720px;margin:0 auto;padding:28px 18px 70px}
+.marca{font-weight:900;font-style:italic;font-size:30px;letter-spacing:-.5px}.marca b{color:var(--acc)}
+h1{font-size:26px;margin:18px 0 6px}h2{font-size:19px;margin:0 0 8px}
+.sub{color:var(--sub)}.mini{color:var(--sub);font-size:13px}
+.card{background:var(--s1);border:1px solid var(--b);border-radius:18px;padding:18px;margin:16px 0}
+ol,ul{padding-left:22px;margin:6px 0}li{margin:5px 0}
+label{display:block;color:var(--sub);font-size:14px;font-weight:600;margin:12px 0 0}
+input,textarea{display:block;width:100%;margin-top:6px;background:rgba(0,0,0,.35);border:1px solid var(--b);border-radius:12px;color:var(--t);padding:12px;font:inherit}
+.btn{display:inline-block;background:var(--acc);color:var(--accT);border:0;border-radius:999px;padding:13px 22px;font-weight:800;font-size:16px;cursor:pointer;margin-top:14px;text-decoration:none}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.linha{display:inline-block;border:1px solid var(--b);color:var(--t);border-radius:999px;padding:10px 16px;text-decoration:none;margin-top:10px}
+.ok{color:var(--acc);font-weight:700}.erro{color:var(--danger);font-weight:700}
+table{width:100%;border-collapse:collapse;font-size:14px}td{border-top:1px solid var(--b);padding:8px 4px;vertical-align:top}td:first-child{color:var(--sub);width:42%}
+.hp{position:absolute;left:-9999px}
+a{color:var(--acc)}
+</style>
+</head>
+<body>
+<main>
+<div class="marca">Tirza<b>Fit</b></div>
+<h1>Excluir sua conta e seus dados</h1>
+<p class="sub">App TirzaFit (Android, com.tirzafit.app) · Responsável: Estevão Fonseca de Lima, CNPJ 32.261.634/0001-94, Garanhuns-PE · <a href="mailto:tirzafit.app@gmail.com">tirzafit.app@gmail.com</a></p>
+
+<section class="card" id="pelo-app">
+<h2>1. Pelo app (na hora)</h2>
+<ol>
+<li>Abra o TirzaFit e toque em <b>Perfil</b> (última aba).</li>
+<li>Toque em <b>Minha conta</b> (ou em <b>Excluir minha conta</b>, no fim do Perfil).</li>
+<li>Toque em <b>Apagar minha conta e dados</b> e confirme em <b>Apagar tudo</b>.</li>
+</ol>
+<p>Na mesma hora o app apaga a conta no nosso servidor <b>e</b> tudo o que está no celular (receita, doses, treinos, dieta, peso, fotos, lembretes e cópias de backup que o app salvou). Não dá para desfazer.</p>
+<p class="mini">Assina o TirzaFit Pro? Cancele antes na Google Play (Perfil &gt; TirzaFit Pro &gt; Gerenciar, ou play.google.com &gt; Assinaturas). Apagar a conta não cancela a cobrança da Google.</p>
+</section>
+
+<section class="card" id="formulario">
+<h2>2. Sem o app ou sem conseguir entrar</h2>
+<p>Peça aqui, sem login. Vamos confirmar respondendo para o e-mail da conta (para ninguém apagar a conta de outra pessoa) e apagar em até <b>15 dias</b>. Você recebe a confirmação por e-mail.</p>
+<form id="f" novalidate>
+<label>E-mail da sua conta no TirzaFit
+<input id="email" type="email" required maxlength="120" autocomplete="email" placeholder="voce@email.com"></label>
+<label>Motivo (opcional)
+<textarea id="motivo" rows="3" maxlength="500" placeholder="Se quiser, conte por que está saindo"></textarea></label>
+<input class="hp" id="site" tabindex="-1" autocomplete="off" aria-hidden="true">
+<button class="btn" id="enviar" type="submit">Pedir exclusão da conta</button>
+<p id="msg" role="status"></p>
+</form>
+<p class="mini">Prefere e-mail? <a id="mailto" href="mailto:tirzafit.app@gmail.com?subject=Excluir%20minha%20conta%20TirzaFit&body=Quero%20excluir%20minha%20conta%20do%20TirzaFit%20e%20todos%20os%20meus%20dados.%20E-mail%20da%20conta%3A%20">Escreva para tirzafit.app@gmail.com</a> com o assunto "Excluir minha conta", de preferência a partir do e-mail cadastrado.</p>
+</section>
+
+<section class="card" id="o-que">
+<h2>O que é apagado e o que fica</h2>
+<table>
+<tr><td>Conta (e-mail e senha)</td><td>Apagada</td></tr>
+<tr><td>Aceite dos termos e da leitura por IA, contador de leituras</td><td>Apagados</td></tr>
+<tr><td>Desafios em grupo, acompanhamento com profissional, relógio conectado e medidas do relógio ainda não baixadas</td><td>Apagados</td></tr>
+<tr><td>Dados de saúde (receita, doses, treinos, dieta, peso, fotos, sintomas)</td><td>Ficam só no seu celular e são apagados pelo app. Se você pedir pelo formulário, apague também o app ou os dados dele no celular (Configurações &gt; Apps &gt; TirzaFit &gt; Armazenamento &gt; Limpar dados).</td></tr>
+<tr><td>Registro de consultas e prontuário com profissional de saúde</td><td>Guardado pelo prazo exigido em lei (Resolução CFM 1.821/2007: 20 anos), só para o profissional e para você. Não é usado para mais nada.</td></tr>
+<tr><td>Registro da compra da assinatura na Google Play</td><td>Fica com a Google (regras da Google Play). Do nosso lado, o vínculo com a conta é apagado.</td></tr>
+<tr><td>Cópias de segurança do servidor</td><td>Saem das cópias automáticas em até 30 dias.</td></tr>
+</table>
+</section>
+
+<p class="mini"><a href="privacidade.html">Política de privacidade</a> · <a href="privacidade.html#termos">Termos de uso</a></p>
+</main>
+<script>
+(function () {
+  var URL = 'https://yktmogpfkewnswbiyqtq.supabase.co/rest/v1/rpc/pedir_exclusao';
+  // chave pública (anon) do Supabase: só consegue chamar as funções liberadas, protegidas pelas regras do banco
+  var ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InlrdG1vZ3Bma2V3bnN3Yml5cXRxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTg1MTIyMzcsImV4cCI6MjExNDA4ODIzN30.YEHhhqYLypmxJ1Idt36tQajiJNIz-lvhtf09MLs-nSI';
+  var f = document.getElementById('f'), msg = document.getElementById('msg'), bt = document.getElementById('enviar');
+  function diz(t, cls) { msg.textContent = t; msg.className = cls; }
+  f.addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var email = document.getElementById('email').value.trim();
+    if (document.getElementById('site').value) return diz('Pedido recebido.', 'ok');
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return diz('Digite um e-mail válido.', 'erro');
+    bt.disabled = true; diz('Enviando...', '');
+    fetch(URL, {method: 'POST', headers: {apikey: ANON, Authorization: 'Bearer ' + ANON, 'Content-Type': 'application/json'},
+      body: JSON.stringify({p_email: email, p_motivo: document.getElementById('motivo').value})})
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        if (j && j.ok) { diz('Pedido recebido. Vamos confirmar pelo e-mail ' + email + ' e apagar em até 15 dias.', 'ok'); f.reset(); }
+        else { diz((j && j.erro) || 'Não deu certo. Escreva para tirzafit.app@gmail.com.', 'erro'); bt.disabled = false; }
+      })
+      .catch(function () { diz('Sem conexão. Tente de novo ou escreva para tirzafit.app@gmail.com.', 'erro'); bt.disabled = false; });
+  });
+})();
+</script>
+</body>
+</html>
