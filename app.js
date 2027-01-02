@@ -179,7 +179,7 @@ async function entrarVideo(id) {
   const w = novaAba();
   const r = await rpc('entrar_sala', {p_consulta: id});
   if (!r.ok) { if (w) w.close(); alert(msgErro(r)); return; }
-  const url = r.json + '#config.prejoinConfig.enabled=true&userInfo.displayName=' + encodeURIComponent(JSON.stringify(pro.nome.replace(/\s*\[TESTE\]/, '')));
+  const url = r.json + '#config.prejoinConfig.enabled=true&config.disableDeepLinking=true&userInfo.displayName=' + encodeURIComponent(JSON.stringify(pro.nome.replace(/\s*\[TESTE\]/, '')));
   if (w) w.location.href = url; else alert('Libere as janelas (pop-up) deste site para abrir o vídeo.');
 }
 
